@@ -21,7 +21,7 @@ jobs:
       date: ${{ steps.source.outputs.date }}
       digest: ${{ steps.verify.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
         with:
           persist-credentials: false
       - name: Resolve upstream revisions
@@ -55,7 +55,7 @@ jobs:
             echo "date=$(TZ=Asia/Taipei date +%Y%m%d)"
             echo "base=$(cut -d: -f2 base)"
           } >> "$GITHUB_OUTPUT"
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         id: cache
         with:
           path: devkit.tar
@@ -113,7 +113,7 @@ jobs:
           python3 scripts/verify.py
           echo "digest=$(cat built.sha)" >> "$GITHUB_OUTPUT"
           cat tests.txt out/kaiHEN.zip.sha256 >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: verified-${{ github.run_id }}-${{ github.run_attempt }}
           if-no-files-found: error
@@ -128,7 +128,7 @@ jobs:
     permissions:
       contents: write
     steps:
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: verified-${{ github.run_id }}-${{ github.run_attempt }}
           path: out

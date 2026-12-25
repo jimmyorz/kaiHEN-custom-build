@@ -10,13 +10,14 @@ Only manual dispatch is enabled. Pushes, pull requests, tags and schedules never
 
 ## Download and verify
 
-Download `kaiHEN.zip` and `kaiHEN.zip.sha256` from [Releases](https://github.com/jimmyorz/kaiHEN-custom-build/releases). GitHub's automatic source archives contain this workflow. On macOS, run in the download directory:
+Download `kaiHEN-<tag>.zip` and its matching `kaiHEN-<tag>.zip.sha256` from [Releases](https://github.com/jimmyorz/kaiHEN-custom-build/releases). GitHub's automatic source archives contain this workflow. On macOS, replace the example tag below with the full release tag, including any suffix such as `-r2`, and run in the download directory:
 
 ```sh
-shasum -a 256 -c kaiHEN.zip.sha256
+tag=20261225-94ad64a-r2
+shasum -a 256 -c "kaiHEN-$tag.zip.sha256"
 ```
 
-Expect `kaiHEN.zip: OK`. The upstream ZIP is unchanged. Layout checks cover the [Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader) fallback path and do not establish hardware compatibility.
+Expect `kaiHEN-20261225-94ad64a-r2.zip: OK` for this example. The upstream ZIP is unchanged. Layout checks cover the [Civ-Autoloader](https://github.com/SeanHeuc/Civ-Autoloader) fallback path and do not establish hardware compatibility.
 
 ## Sources and licenses
 

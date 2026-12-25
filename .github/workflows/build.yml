@@ -47,13 +47,20 @@ jobs:
           git clone --depth=1 https://github.com/ouncebrew/ounce-devkit.git sdk
           for f in src/{Dockerfile,Makefile,release/Makefile} sdk/{Dockerfile,install.sh}; do test -s "$f"; done
           image=$(awk '/^FROM / {print $2; exit}' sdk/Dockerfile)
-          docker pull "$image"
-          docker image inspect "$image" --format '{{index .RepoDigests 0}}' > base
+          # Check the registry digest without pulling base layers on a cache hit.
+          for delay in 10 30 60 0; do
+            if docker buildx imagetools inspect "$image" > image-info; then break; fi
+            (( delay > 0 )) || exit 1
+            sleep "$delay"
+          done
+          digest=$(awk '$1 == "Digest:" {print $2; exit}' image-info)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]] || { echo "Invalid base digest"; exit 1; }
+          echo "${image%:*}@$digest" > base
           {
             echo "kai=$(git -C src rev-parse HEAD)"
             echo "sdk=$(git -C sdk rev-parse HEAD)"
             echo "date=$(TZ=Asia/Taipei date +%Y%m%d)"
-            echo "base=$(cut -d: -f2 base)"
+            echo "base=${digest#sha256:}"
           } >> "$GITHUB_OUTPUT"
       - uses: actions/cache@v5
         id: cache
@@ -65,16 +72,29 @@ jobs:
           HIT: ${{ steps.cache.outputs.cache-hit }}
         run: |
           set -euo pipefail
-          if [[ "$HIT" == true ]] && docker load -i devkit.tar &&
-             docker run --rm ounce-devkit sh -ec 'dkp-pacman -Sy --noconfirm && test -z "$(dkp-pacman -Qu devkitA64 libounce ouncevk libkaihen)"'; then
-            echo "Reusing checked toolchain"
+          check_toolchain() {
+            docker run --rm --network none ounce-devkit dkp-pacman -Q devkitA64 libounce ouncevk libkaihen &&
+            docker run --rm --network none ounce-devkit dkp-pacman -Q > packages &&
+            docker run --rm --network none ounce-devkit /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc --version > compiler &&
+            test -s packages && test -s compiler
+          }
+          if [[ "$HIT" == true ]] && docker load -i devkit.tar && check_toolchain; then
+            echo "Reusing today's toolchain (offline checks passed)"
           else
-            docker build --platform linux/amd64 -t ounce-devkit sdk
+            # One initial attempt and up to three retries for download failures.
+            for delay in 10 30 60 0; do
+              if docker build --progress=plain --platform linux/amd64 -t ounce-devkit sdk 2>&1 | tee devkit-build.log; then
+                break
+              fi
+              if (( delay == 0 )) || ! grep -Eiq 'failed (retrieving file|to retrieve|to fetch|to download|to resolve source metadata)|could not resolve|network is unreachable|connection (reset|refused|timed out)|TLS handshake timeout|i/o timeout|unexpected EOF|HTTP[^ ]* (403|429|5[0-9]{2})' devkit-build.log; then
+                exit 1
+              fi
+              echo "::warning::Toolchain download failed. Retrying in ${delay}s."
+              sleep "$delay"
+            done
+            check_toolchain
             docker save -o devkit.tar ounce-devkit
           fi
-          docker run --rm ounce-devkit dkp-pacman -Q > packages
-          docker run --rm ounce-devkit /opt/devkitpro/devkitA64/bin/aarch64-none-elf-gcc --version > compiler
-          grep -E '^(libounce|ouncevk|libkaihen|devkitA64) ' packages
       - name: Run upstream host tests on a separate source copy
         run: |
           set -euo pipefail
